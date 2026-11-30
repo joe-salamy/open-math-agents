@@ -1,0 +1,183 @@
+import OMAReductions.R_oeis_a000166_R1
+
+-- Reduction oeis-a000166.R1.H2.R2 of step oeis-a000166.R1.H2
+-- Credit: @joe-salamy
+--
+-- The eleven-adic lift.  At every index n with 121 dividing n - 1 the multiplicity
+-- of 11 in D n is exactly one more than in n - 1, so a square can only survive here
+-- when that multiplicity of n - 1 is odd.  The proof runs the signed recurrence
+-- D (k + 2) = (k + 1) * (D k + D (k + 1)) in ZMod 121: from D 242 = 1 and D 243 = 0
+-- the sequence is 242-periodic modulo 121, and the cofactor D (n - 1) + D (n - 2)
+-- is then 11 modulo 121 on both classes.  Hence H2 splits into the indices not
+-- divisible by 121, and the indices with 121 dividing n - 1 whose multiplicity
+-- of 11 in n - 1 is odd; the remaining indices are excluded outright.
+
+namespace OMA.R_oeis_a000166_R1_H2_R2
+
+namespace Lift
+
+theorem natCast_eq_of_mod {a b : ℕ} (h : a % 121 = b % 121) : (a : ZMod 121) = b :=
+  (ZMod.natCast_eq_natCast_iff a b 121).mpr h
+
+theorem d242_mod : numDerangements 242 % 121 = 1 := by decide +kernel
+theorem d243_mod : numDerangements 243 % 121 = 0 := by decide +kernel
+
+theorem d242 : (numDerangements 242 : ZMod 121) = 1 := natCast_eq_of_mod (by rw [d242_mod])
+theorem d243 : (numDerangements 243 : ZMod 121) = 0 := natCast_eq_of_mod (by rw [d243_mod])
+
+theorem period (n : ℕ) : (numDerangements (n + 242) : ZMod 121) = numDerangements n := by
+  induction n using Nat.twoStepInduction with
+  | zero => rw [show (0 + 242 : ℕ) = 242 from rfl]; simpa only [numDerangements_zero, Nat.cast_one] using d242
+  | one => rw [show (1 + 242 : ℕ) = 243 from rfl]; simpa only [numDerangements_one, Nat.cast_zero] using d243
+  | more n ih1 ih2 =>
+    have e1 : numDerangements (n + 2 + 242) = numDerangements ((n + 242) + 2) := by
+      rw [show n + 2 + 242 = (n + 242) + 2 by omega]
+    have e2 : numDerangements ((n + 1) + 242) = numDerangements ((n + 242) + 1) := by
+      rw [show (n + 1) + 242 = (n + 242) + 1 by omega]
+    have ih2' : (numDerangements ((n + 242) + 1) : ZMod 121) = numDerangements (n + 1) := by
+      rw [← e2]; exact ih2
+    have h242' : ((242 : ℕ) : ZMod 121) = 0 := by
+      have h : (242 : ZMod 121) = 0 := by decide
+      exact h
+    have hcast : ((n : ZMod 121) + ((242 : ℕ) : ZMod 121) + ((1 : ℕ) : ZMod 121)) =
+        ((n : ZMod 121) + ((1 : ℕ) : ZMod 121)) := by rw [h242']; ring
+    rw [e1, numDerangements_add_two (n + 242), numDerangements_add_two n]
+    simp only [Nat.cast_mul, Nat.cast_add]
+    rw [hcast, ih1, ih2']
+
+theorem period_mul (n k : ℕ) : (numDerangements (n + 242 * k) : ZMod 121) = numDerangements n := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    have e : n + 242 * (k + 1) = (n + 242 * k) + 242 := by ring
+    rw [e, period, ih]
+
+theorem period_mod (n : ℕ) : (numDerangements n : ZMod 121) = numDerangements (n % 242) := by
+  have h := period_mul (n % 242) (n / 242)
+  rw [← h, Nat.mod_add_div]
+
+theorem d0_d241 : (numDerangements 0 + numDerangements 241) % 121 = 110 := by decide +kernel
+theorem d121_d120 : (numDerangements 121 + numDerangements 120) % 121 = 11 := by decide +kernel
+
+theorem res_mod (n : ℕ) (_hn : 2 ≤ n) (h : 121 ∣ n - 1) :
+    (n - 1) % 242 = 0 ∨ (n - 1) % 242 = 121 := by
+  have hm : (n - 1) % 242 % 121 = 0 := by
+    rw [Nat.mod_mod_of_dvd (n - 1) (by norm_num : 121 ∣ 242), Nat.mod_eq_zero_of_dvd h]
+  have hlt : (n - 1) % 242 < 242 := Nat.mod_lt _ (by norm_num)
+  omega
+
+theorem C_mod (n : ℕ) (hn : 2 ≤ n) (h : 121 ∣ n - 1) :
+    (numDerangements (n - 1) + numDerangements (n - 2)) % 121 = 11 ∨
+      (numDerangements (n - 1) + numDerangements (n - 2)) % 121 = 110 := by
+  rcases res_mod n hn h with hr | hr
+  · right
+    have h1 : (numDerangements (n - 1) : ZMod 121) = 1 := by
+      have := period_mod (n - 1)
+      rw [hr] at this
+      rw [this, show numDerangements 0 = 1 from rfl]; norm_num
+    have h2 : (numDerangements (n - 2) : ZMod 121) = (numDerangements 241 : ZMod 121) := by
+      have := period_mod (n - 2)
+      have e : (n - 2) % 242 = 241 := by omega
+      rw [e] at this
+      rw [this]
+    have hc : ((numDerangements (n - 1) + numDerangements (n - 2) : ℕ) : ZMod 121) =
+        ((numDerangements 0 + numDerangements 241 : ℕ) : ZMod 121) := by
+      simp only [Nat.cast_add]
+      rw [h1, h2]
+      rfl
+    have hnat := (ZMod.natCast_eq_natCast_iff (numDerangements (n - 1) + numDerangements (n - 2))
+      (numDerangements 0 + numDerangements 241) 121).mp hc
+    rw [hnat, d0_d241]
+  · left
+    have h1 : (numDerangements (n - 1) : ZMod 121) = (numDerangements 121 : ZMod 121) := by
+      have := period_mod (n - 1)
+      rw [hr] at this
+      rw [this]
+    have h2 : (numDerangements (n - 2) : ZMod 121) = (numDerangements 120 : ZMod 121) := by
+      have := period_mod (n - 2)
+      have e : (n - 2) % 242 = 120 := by omega
+      rw [e] at this
+      rw [this]
+    have hc : ((numDerangements (n - 1) + numDerangements (n - 2) : ℕ) : ZMod 121) =
+        ((numDerangements 121 + numDerangements 120 : ℕ) : ZMod 121) := by
+      simp only [Nat.cast_add]
+      rw [h1, h2]
+    have hnat := (ZMod.natCast_eq_natCast_iff (numDerangements (n - 1) + numDerangements (n - 2))
+      (numDerangements 121 + numDerangements 120) 121).mp hc
+    rw [hnat, d121_d120]
+
+theorem C_ne_zero (n : ℕ) (hn : 2 ≤ n) (h : 121 ∣ n - 1) :
+    numDerangements (n - 1) + numDerangements (n - 2) ≠ 0 := by
+  intro h0
+  have hC := C_mod n hn h
+  rw [h0, Nat.zero_mod] at hC
+  omega
+
+theorem v11_law (n : ℕ) (hn : 2 ≤ n) (h : 121 ∣ n - 1) :
+    (numDerangements n).factorization 11 = (n - 1).factorization 11 + 1 := by
+  have hne : n - 1 ≠ 0 := by omega
+  have hCne := C_ne_zero n hn h
+  have hCmod := C_mod n hn h
+  have hp : Nat.Prime 11 := by norm_num
+  have h11 : 11 ∣ numDerangements (n - 1) + numDerangements (n - 2) := by
+    have hmod : (numDerangements (n - 1) + numDerangements (n - 2)) % 11 = 0 := by
+      rcases hCmod with h' | h'
+      · rw [← Nat.mod_mod_of_dvd _ (by norm_num : 11 ∣ 121), h']
+      · rw [← Nat.mod_mod_of_dvd _ (by norm_num : 11 ∣ 121), h']
+    exact Nat.dvd_of_mod_eq_zero hmod
+  have h121 : ¬ 121 ∣ numDerangements (n - 1) + numDerangements (n - 2) := by
+    intro hd
+    have h0 : (numDerangements (n - 1) + numDerangements (n - 2)) % 121 = 0 :=
+      Nat.mod_eq_zero_of_dvd hd
+    rcases hCmod with h' | h' <;> omega
+  have hCval : (numDerangements (n - 1) + numDerangements (n - 2)).factorization 11 = 1 := by
+    have hge : 1 ≤ (numDerangements (n - 1) + numDerangements (n - 2)).factorization 11 :=
+      (hp.pow_dvd_iff_le_factorization hCne).mp (by simpa using h11)
+    have hlt : (numDerangements (n - 1) + numDerangements (n - 2)).factorization 11 < 2 := by
+      by_contra hc
+      have h2le : 2 ≤ (numDerangements (n - 1) + numDerangements (n - 2)).factorization 11 := by omega
+      exact h121 (by simpa using (hp.pow_dvd_iff_le_factorization hCne).mpr h2le)
+    omega
+  have hD : numDerangements n = (n - 1) * (numDerangements (n - 1) + numDerangements (n - 2)) := by
+    have h2 := numDerangements_add_two (n - 2)
+    rw [show n - 2 + 2 = n by omega, show n - 2 + 1 = n - 1 by omega] at h2
+    rw [h2, add_comm (numDerangements (n - 1)) (numDerangements (n - 2))]
+  rw [hD, Nat.factorization_mul hne hCne, Finsupp.add_apply, hCval]
+
+theorem not_square (n a : ℕ) (hn : 2 ≤ n) (h : 121 ∣ n - 1)
+    (he : Even ((n - 1).factorization 11)) (ha : numDerangements n = a ^ 2) : False := by
+  have hlaw := v11_law n hn h
+  rw [ha, Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul] at hlaw
+  rcases he with ⟨m, hm⟩
+  omega
+
+end Lift
+
+/-- The even square candidates with 121 not dividing n - 1. -/
+def H1 : Prop :=
+  ∀ n a : ℕ, 10000 < n → Even n → (n % 8 = 4 ∨ n % 8 = 6) → 1 < a →
+    (∀ p : ℕ, p ≤ 71 → p.Prime →
+      p ∣ numDerangements (n % p) → p ^ 2 ∣ numDerangements (n % p ^ 2)) →
+    (∀ p : ℕ, (p = 2 ∨ p = 5 ∨ p = 7 ∨ p = 13 ∨ p = 17 ∨ p = 19 ∨ p = 23 ∨ p = 29) →
+      p ∣ n - 1 → p ^ 2 ∣ n - 1) →
+    ¬ 121 ∣ n - 1 → numDerangements n ≠ a ^ 2
+
+/-- The even square candidates with 121 dividing n - 1 and odd 11-adic multiplicity in n - 1. -/
+def H2 : Prop :=
+  ∀ n a : ℕ, 10000 < n → Even n → (n % 8 = 4 ∨ n % 8 = 6) → 1 < a →
+    (∀ p : ℕ, p ≤ 71 → p.Prime →
+      p ∣ numDerangements (n % p) → p ^ 2 ∣ numDerangements (n % p ^ 2)) →
+    (∀ p : ℕ, (p = 2 ∨ p = 5 ∨ p = 7 ∨ p = 13 ∨ p = 17 ∨ p = 19 ∨ p = 23 ∨ p = 29) →
+      p ∣ n - 1 → p ^ 2 ∣ n - 1) →
+    121 ∣ n - 1 → Odd ((n - 1).factorization 11) → numDerangements n ≠ a ^ 2
+
+theorem main : H1 → H2 → OMA.R_oeis_a000166_R1.H2 := by
+  intro h1 h2 n a hlarge he h8 ha hres hlin
+  by_cases h121 : 121 ∣ n - 1
+  · rcases Nat.even_or_odd ((n - 1).factorization 11) with hv | hv
+    · intro hpow
+      exact Lift.not_square n a (by omega) h121 hv hpow
+    · exact h2 n a hlarge he h8 ha hres hlin h121 hv
+  · exact h1 n a hlarge he h8 ha hres hlin h121
+
+end OMA.R_oeis_a000166_R1_H2_R2
