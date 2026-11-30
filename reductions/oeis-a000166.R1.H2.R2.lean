@@ -151,6 +151,27 @@ theorem not_square (n a : ℕ) (hn : 2 ≤ n) (h : 121 ∣ n - 1)
   rcases he with ⟨m, hm⟩
   omega
 
+
+theorem good71 : ∀ p : Fin 72, (p : ℕ).Prime → (p : ℕ) ≠ 3 → (p : ℕ) ≠ 11 →
+    ¬ ((-1 : ℤ) ^ ((p : ℕ) - 1) * (numDerangements ((p : ℕ) - 1) : ℤ)) ≡ 1 [ZMOD ((p : ℕ) : ℤ)] := by
+  decide +kernel
+
+theorem linear_filter {n a k : ℕ} (hn : 2 < n) (ha : numDerangements n = a ^ k) :
+    ∀ p : ℕ, p ≤ 71 → p.Prime → p ≠ 3 → p ≠ 11 → p ∣ n - 1 → k ∣ (n - 1).factorization p := by
+  intro p hp71 hpp h3 h11 hd
+  exact A000166.power_exponent_dvd_inherited_factorization hn hpp hd
+    (good71 ⟨p, by omega⟩ hpp h3 h11) ha
+
+theorem linear_filter_sq {n a : ℕ} (hn : 2 < n) (ha : numDerangements n = a ^ 2) :
+    ∀ p : ℕ, p ≤ 71 → p.Prime → p ≠ 3 → p ≠ 11 → p ∣ n - 1 → p ^ 2 ∣ n - 1 := by
+  intro p hp71 hpp h3 h11 hd
+  have hdiv : 2 ∣ (n - 1).factorization p := linear_filter hn ha p hp71 hpp h3 h11 hd
+  have hne : n - 1 ≠ 0 := by omega
+  have hpos : 1 ≤ (n - 1).factorization p :=
+    (hpp.pow_dvd_iff_le_factorization hne).mp (by simpa using hd)
+  refine (hpp.pow_dvd_iff_le_factorization hne).mpr ?_
+  omega
+
 end Lift
 
 /-- The even square candidates with 121 not dividing n - 1. -/
@@ -160,6 +181,7 @@ def H1 : Prop :=
       p ∣ numDerangements (n % p) → p ^ 2 ∣ numDerangements (n % p ^ 2)) →
     (∀ p : ℕ, (p = 2 ∨ p = 5 ∨ p = 7 ∨ p = 13 ∨ p = 17 ∨ p = 19 ∨ p = 23 ∨ p = 29) →
       p ∣ n - 1 → p ^ 2 ∣ n - 1) →
+    (∀ p : ℕ, p ≤ 71 → p.Prime → p ≠ 3 → p ≠ 11 → p ∣ n - 1 → p ^ 2 ∣ n - 1) →
     ¬ 121 ∣ n - 1 → numDerangements n ≠ a ^ 2
 
 /-- The even square candidates with 121 dividing n - 1 and odd 11-adic multiplicity in n - 1. -/
@@ -169,15 +191,17 @@ def H2 : Prop :=
       p ∣ numDerangements (n % p) → p ^ 2 ∣ numDerangements (n % p ^ 2)) →
     (∀ p : ℕ, (p = 2 ∨ p = 5 ∨ p = 7 ∨ p = 13 ∨ p = 17 ∨ p = 19 ∨ p = 23 ∨ p = 29) →
       p ∣ n - 1 → p ^ 2 ∣ n - 1) →
+    (∀ p : ℕ, p ≤ 71 → p.Prime → p ≠ 3 → p ≠ 11 → p ∣ n - 1 → p ^ 2 ∣ n - 1) →
     121 ∣ n - 1 → Odd ((n - 1).factorization 11) → numDerangements n ≠ a ^ 2
 
 theorem main : H1 → H2 → OMA.R_oeis_a000166_R1.H2 := by
-  intro h1 h2 n a hlarge he h8 ha hres hlin
+  intro h1 h2 n a hlarge he h8 ha hres hlin hpow
+  have hlin71 : ∀ p : ℕ, p ≤ 71 → p.Prime → p ≠ 3 → p ≠ 11 → p ∣ n - 1 → p ^ 2 ∣ n - 1 :=
+    fun p hp71 hpp h3 h11 hd => Lift.linear_filter_sq (by omega) hpow p hp71 hpp h3 h11 hd
   by_cases h121 : 121 ∣ n - 1
   · rcases Nat.even_or_odd ((n - 1).factorization 11) with hv | hv
-    · intro hpow
-      exact Lift.not_square n a (by omega) h121 hv hpow
-    · exact h2 n a hlarge he h8 ha hres hlin h121 hv
-  · exact h1 n a hlarge he h8 ha hres hlin h121
+    · exact Lift.not_square n a (by omega) h121 hv hpow
+    · exact h2 n a hlarge he h8 ha hres hlin hlin71 h121 hv hpow
+  · exact h1 n a hlarge he h8 ha hres hlin hlin71 h121 hpow
 
 end OMA.R_oeis_a000166_R1_H2_R2
